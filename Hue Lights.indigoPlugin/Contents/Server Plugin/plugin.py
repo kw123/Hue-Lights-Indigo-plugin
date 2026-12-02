@@ -6377,6 +6377,13 @@ class Plugin(indigo.PluginBase):
 						if action.get('token') == self._latestGroupActionToken.get(devId):
 							self.compareGroupCalculations(devId, noPropagate=action.get('noPropagate', False))
 
+					if "resendV2Command" in action:
+						# resend a V2 command the bridge dropped with "command queue is full" (see doApiV2httpCall)
+						a = action["resendV2Command"]
+						dev = self.deviceCopiesFromIndigo.get(a.get("devid"), "")
+						if dev is None: dev = ""
+						self.doApiV2httpCall(a["hubNumber"], a["endpoint"], device=dev, commandType=a.get("commandType", "put"), requestData=a["requestData"], triesLeft=a.get("triesLeft", 0))
+
 					if "deleteCommands" in action:
 						self.indiLOG.log(20,"loopDelayedAction deleting current actions  ")
 						deleteActions = True
@@ -10085,9 +10092,33 @@ class Plugin(indigo.PluginBase):
 			self.indiLOG.log(40,"", exc_info=True)
 		return None
 
+	# _isQueueFull / _queueFullWait  (helpers for the V2 "command queue is full" resend)
+	########################################
+	def _isQueueFull(self, responseData):
+		"""True if the bridge refused the command because the per-light command queue is full."""
+		try:
+			for e in responseData.get("errors", []) if isinstance(responseData, dict) else []:
+				if isinstance(e, dict) and "command queue is full" in "{}".format(e.get("description", "")).lower():
+					return True
+		except Exception:
+			pass
+		return False
+
+	def _queueFullWait(self, requestData):
+		"""Seconds to wait before resending a queue-full command: the transition time (dynamics.duration,
+		ms) plus a small margin so the light finishes its current transition. Clamped to a sane range;
+		defaults to the Hue default transition (0.4 s) when the command carries no duration."""
+		try:
+			d = json.loads(requestData) if isinstance(requestData, (str, bytes, bytearray)) else (requestData or {})
+			dur = d.get("dynamics", {}).get("duration", None)
+			secs = (float(dur) / 1000.0) if dur is not None else 0.4
+		except Exception:
+			secs = 0.4
+		return min(max(secs + 0.15, 0.3), 6.0)
+
 	# doApiV2httpCall
 	########################################
-	def doApiV2httpCall(self, hubNumber, endpoint, device="", commandType="put", requestData="{}", doPrint=False):
+	def doApiV2httpCall(self, hubNumber, endpoint, device="", commandType="put", requestData="{}", doPrint=False, triesLeft=None):
 		"""
 		Send an HTTP PUT or DELETE to a V2 API endpoint on the bridge and return the parsed JSON response.
 
@@ -10157,6 +10188,21 @@ class Plugin(indigo.PluginBase):
 									dev.setErrorStateOnServer("unreachable")
 									if 'online' in dev.states: self.updateDeviceState(dev, 'online', False)
 								except Exception:	pass
+						elif self._isQueueFull(responseData):
+							# "command queue is full": the light is still busy with its previous transition, so the
+							# bridge refused (and dropped) this command. Warn briefly, then resend it via the
+							# delayed-action queue after ~ the transition time (from dynamics.duration) - non-blocking.
+							tl = 3 if triesLeft is None else triesLeft
+							if tl > 0:
+								wait = self._queueFullWait(requestData)
+								self.doErrorLog("Hue bridge {}: command queue full for {}, resending in {:.2f}s ({} tries left)".format(hubNumber, endpoint, wait, tl), level=30, key="queueFull-"+endpoint)
+								devid = device.id if (device != "" and device is not None) else None
+								try:
+									self.delayedActionThread['actions'].put({"executionTime":time.time()+wait, "resendV2Command":{"hubNumber":hubNumber, "endpoint":endpoint, "commandType":commandType, "requestData":requestData, "devid":devid, "triesLeft":tl-1}})
+								except Exception:
+									self.indiLOG.log(30,"", exc_info=True)
+							else:
+								self.doErrorLog("Hue bridge {}: command queue still full for {} after retries, command dropped: {}".format(hubNumber, endpoint, requestData), level=30, key="queueFullGaveUp-"+endpoint)
 						else:
 							# other error codes -> keep the full response for diagnosis
 							self.indiLOG.log(sendLog,"doApiV2httpCall: {}   {}; Got response {}".format(command, requestData, responseData))

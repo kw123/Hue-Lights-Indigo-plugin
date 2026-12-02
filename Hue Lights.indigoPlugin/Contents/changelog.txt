@@ -1,4 +1,16 @@
-2022.33.134 @ 2026-11-16
+2022.33.137 @ 2026-12-02
+    Summary:
+    - Pro (v2) bridge "command queue is full": warn once, then resend the dropped command instead of losing it
+
+    * doApiV2httpCall: the Pro bridge drops a command with error "command queue is full, please try later"
+      (error_code client_error) when the light is still busy with its previous transition. The command used
+      to be only logged and lost (the lamp silently stayed wrong). Now the plugin logs one short throttled
+      warning and resends the same command via the delayed-action queue (non-blocking) after ~ the transition
+      time (dynamics.duration + 0.15 s, clamped 0.3 .. 6 s; 0.4 s when the command has no duration), up to 3
+      resends, then gives up with one line. New helpers _isQueueFull() / _queueFullWait() and a
+      "resendV2Command" delayed action; doApiV2httpCall gained a triesLeft argument.
+
+2022.33.136 @ 2026-11-16
     Summary:
     - fixed low-brightness lights (e.g. a scene at 0.4%) flapping the Indigo device off/on every ~131 s
     - option to keep statistics states out of the SQL logger (plugin config + per-device)
@@ -10,8 +22,7 @@
       start and all devices get it when the config dialog is saved; the tag is created in the Indigo tag
       library if missing and its color is set/kept to the chosen color. The plugin never removes a tag
       (after a rename the old tag stays on the devices; remove it in Indigo). Silently inactive on Indigo
-      older than 2026.1. shared module, identical across piBeacon / uniFiAP / homematic / NetworkScanner /
-      shellyDirect / INDIGOplotD / utilities.
+      older than 2026.1. 
     * doLightUpdate: a light left on at very low brightness (e.g. a scene at 0.4%) no longer flaps the Indigo
       device off/on every ~131 s. brightness < 0.5 % rounded to brightnessLevel 0 (device showed off), then the
       next full read flipped it back on. New toLevel() helper rounds to nearest but never reports 0 for a lit
