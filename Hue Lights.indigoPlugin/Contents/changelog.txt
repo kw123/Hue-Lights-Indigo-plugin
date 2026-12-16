@@ -1,3 +1,12 @@
+2022.33.138 @ 2026-12-16
+    Summary:
+    - Per-device debug: the device's "log events and changes to indigolog" checkbox now logs ALL traffic for that one device - commands sent, data/events received, and Indigo state updates
+
+    * To use: set Plugin Config "log any changes" = "configure in each device individually", then tick "log events and changes to indigolog" in the edit dialog of the device(s) you want to watch. Lines go to the Indigo log (or plugin.log only, per the "Log messages in" setting).
+    * updateDeviceState: a leftover "logChanges = False" line disabled ALL Indigo state-update logging - the per-device checkbox, the UpdateIndigoDevices debug area, and the log= flag were silently dead. Removed it.
+    * V1 light commands (doOnOff, doBrightness, doRGB x already, doXYY, doColorTemperature, doAlert, doEffect): the bridge "Got response" line now also honors the per-device checkbox (was gated on the global ReadFromBridge debug area only), and logs at the device's chosen level.
+    * Net effect: ticking one device now shows all three directions for it - outgoing (SendCommandsToBridge), incoming (ReadFromBridge / EventApi), and Indigo updates - without turning on noisy plugin-wide debug areas.
+
 2022.33.137 @ 2026-12-02
     Summary:
     - Pro (v2) bridge "command queue is full": warn once, then resend the dropped command instead of losing it

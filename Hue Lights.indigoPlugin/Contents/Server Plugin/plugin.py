@@ -8442,7 +8442,6 @@ class Plugin(indigo.PluginBase):
 			if self.trackSpecificDevice == device.id:	sendLog = 20
 			else: 										sendLog = self.sendDeviceUpdatesTo
 			logChanges = logChanges or self.decideMyLog("UpdateIndigoDevices")
-			logChanges = False
 			if logChanges: self.indiLOG.log(sendLog,"updateDeviceState: dev:{},  ====================== calledFrom:{}".format(device.name, calledFrom  )	)		# Create a temporary key/value list to be used for device updating.
 
 
@@ -14194,7 +14193,7 @@ class Plugin(indigo.PluginBase):
 						self.resetBridgeBusy(hubNumber, "", 0)
 						self.doErrorLog("Failed to connect to the Hue bridge at {}. - Check that the bridge is connected and turned on.(12)".format(ipAddress))
 						return
-					if self.decideMyLog("ReadFromBridge"): self.indiLOG.log(10,"Got response - {}".format(r.content) )
+					if logChanges or self.decideMyLog("ReadFromBridge"): self.indiLOG.log(sendLog,"Got response - {}".format(r.content) )
 					# Customize the log and device update based on whether this is an on/off device or other device.
 					if theType == "hueOnOffDevice":
 						# Log the change.
@@ -14322,7 +14321,7 @@ class Plugin(indigo.PluginBase):
 						self.doErrorLog("Failed to connect to the Hue bridge at {}. - Check that the bridge is connected and turned on.(14)".format(ipAddress))
 						# Don't display the error if it's been displayed already.
 						return
-					if self.decideMyLog("ReadFromBridge"): self.indiLOG.log(10,"Got response - {}".format(r.content))
+					if logChanges or self.decideMyLog("ReadFromBridge"): self.indiLOG.log(sendLog,"Got response - {}".format(r.content))
 					# Log the change.
 					tempBrightness = int(round(brightness * 100.0 / 255.0))
 					# Compensate for rounding to zero.
@@ -14376,7 +14375,7 @@ class Plugin(indigo.PluginBase):
 						self.doErrorLog("Failed to connect to the Hue bridge at {}. - Check that the bridge is connected and turned on.(16)".format(ipAddress))
 						self.resetBridgeBusy(hubNumber, "", 0)
 						return
-					if self.decideMyLog("ReadFromBridge"): self.indiLOG.log(10,"Got response - {}".format(r.content))
+					if logChanges or self.decideMyLog("ReadFromBridge"): self.indiLOG.log(sendLog,"Got response - {}".format(r.content))
 					# Log the change.
 					if showLog:
 						if device.pluginProps.get('noOffRampRate', False):
@@ -14904,7 +14903,7 @@ class Plugin(indigo.PluginBase):
 				self.doErrorLog("Failed to connect to the Hue bridge at {}. - Check that the bridge is connected and turned on.(22)".format(ipAddress))
 				self.resetBridgeBusy(hubNumber, "", 0)
 				return
-			if self.decideMyLog("ReadFromBridge"): self.indiLOG.log(10,"Got response - {}".format(r.content) )
+			if logChanges or self.decideMyLog("ReadFromBridge"): self.indiLOG.log(sendLog,"Got response - {}".format(r.content) )
 
 			# Update on Indigo
 			brightness100 = int(round(brightness * 100.0 / 255.0))
@@ -15065,7 +15064,7 @@ class Plugin(indigo.PluginBase):
 					self.doErrorLog("Failed to connect to the Hue bridge at {}. - Check that the bridge is connected and turned on.(24)".format(ipAddress))
 					self.resetBridgeBusy(hubNumber, "", 0)
 					return
-				if self.decideMyLog("ReadFromBridge"): self.indiLOG.log(10,"Got response - {}".format(r.content) )
+				if logChanges or self.decideMyLog("ReadFromBridge"): self.indiLOG.log(sendLog,"Got response - {}".format(r.content) )
 	
 				# Update on Indigo
 				if brightness > 0:
@@ -15207,7 +15206,7 @@ class Plugin(indigo.PluginBase):
 					self.doErrorLog("Failed to connect to the Hue bridge at {}. - Check that the bridge is connected and turned on.(26)".format(ipAddress))
 					self.resetBridgeBusy(hubNumber, "", 0)
 					return
-				if self.decideMyLog("ReadFromBridge"): self.indiLOG.log(10,"Got response - {}".format(r.content) )
+				if logChanges or self.decideMyLog("ReadFromBridge"): self.indiLOG.log(sendLog,"Got response - {}".format(r.content) )
 
 			else:  # apiv2 
 				if alertType in ['select','lselect']:
@@ -15290,7 +15289,7 @@ class Plugin(indigo.PluginBase):
 				self.resetBridgeBusy(hubNumber, "", 0)
 				return
 			if str(r.content).find("success") == -1: self.indiLOG.log(40,"set effect failure: - {}".format(r.content) )
-			elif self.decideMyLog("ReadFromBridge"): self.indiLOG.log(10,"Got response - {}".format(r.content) )
+			elif logChanges or self.decideMyLog("ReadFromBridge"): self.indiLOG.log(sendLog,"Got response - {}".format(r.content) )
 			# Log the change (if enabled).
 			if showLog:
 				if logChanges: self.indiLOG.log(sendLog,"Sent Hue Lights  \"{}\" set effect to \"{}\"".format(device.name, effect))
